@@ -31,6 +31,7 @@ jobs:
           curl -fsSL --retry 3 "https://github.com/cfal/shoes/releases/download/v0.3.8/$file" -o "$file"
           python3 shoes/verify.py "$file"
           tar xzf "$file" -C "$SK_PREFIX/bin" shoes
+          (cd frontend && TEST_SHOES="$SK_PREFIX/bin/shoes" go test -count=1 ./...)
           sh scripts/test-daemon.sh
           sh scripts/test-web.sh
           cp "$SK_PREFIX/sbin/shoes-keenetic" .

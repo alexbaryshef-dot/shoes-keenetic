@@ -106,6 +106,16 @@ func handler(key string, call func(string) (string, error)) http.HandlerFunc {
 		}
 		h.Set("Content-Type", "application/json")
 		switch {
+		case r.Method=="POST" && p=="/api/catalog":
+			if r.Header.Get("Origin")!="http://"+host || r.Header.Get("Content-Type")!="application/json" {fail(403);return}
+			var x change
+			d:=json.NewDecoder(http.MaxBytesReader(w,r.Body,600000));d.DisallowUnknownFields()
+			if d.Decode(&x)!=nil||d.Decode(new(any))!=io.EOF{fail(400);return}
+			if !mu.TryLock(){fail(429);return}
+			defer mu.Unlock()
+			result,e:=mutate(x,call)
+			if e!=nil{w.WriteHeader(422);json.NewEncoder(w).Encode(obj{"error":e.Error()});return}
+			json.NewEncoder(w).Encode(result)
 		case r.Method == "GET" && p == "/api/status":
 			v, e := status(call)
 			if e != nil {
@@ -148,6 +158,8 @@ func handler(key string, call func(string) (string, error)) http.HandlerFunc {
 				fail(400)
 				return
 			}
+			if !mu.TryLock(){fail(429);return}
+			defer mu.Unlock()
 			if _, e := call(cmd); e != nil {
 				fail(409)
 				return
@@ -168,6 +180,7 @@ func main() {
 		log.Fatal(err)
 	}
 	token := hex.EncodeToString(key)
+	go scheduler()
 	fmt.Println("http://" + host + "/#" + token)
 	server := http.Server{Handler: handler(token, control), ReadTimeout: 5 * time.Second, WriteTimeout: 22 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
 	log.Fatal(server.Serve(listener))

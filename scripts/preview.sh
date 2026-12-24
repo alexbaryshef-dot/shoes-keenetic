@@ -11,6 +11,7 @@ cleanup() {
     if [ -n "$web" ]; then kill "$web" 2>/dev/null || :; fi
     if [ -S var/shoes-keenetic/control ]; then ./sbin/shoes-keenetic shutdown || return; fi
     sleep 1
+    rm -f etc/shoes-keenetic/catalog.json etc/shoes-keenetic/catalog.new etc/shoes-keenetic/active.rules etc/shoes-keenetic/next.rules
     rm -f package.tar shoes shoes-keenetic sk-web S98shoes-keenetic bin/shoes sbin/shoes-keenetic etc/init.d/S98shoes-keenetic etc/shoes-keenetic/port etc/shoes-keenetic/port.new var/shoes-keenetic/lock var/shoes-keenetic/events var/shoes-keenetic/events.old var/shoes-keenetic/candidate.yaml
     rmdir etc/init.d etc/shoes-keenetic etc var/shoes-keenetic var bin sbin 2>/dev/null || :
     rmdir "$SK_PREFIX"

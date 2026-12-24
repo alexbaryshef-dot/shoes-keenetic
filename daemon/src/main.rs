@@ -57,10 +57,21 @@ impl Service {
     }
     fn start(&mut self, port: u16) -> io::Result<()> {
         if self.child.is_some() && self.port == port { return Ok(()) }
-        fs::write("candidate.yaml", config(port))?;
+        self.configure(port, "active.rules", true)
+    }
+    fn configure(&mut self, port: u16, name: &str, launch: bool) -> io::Result<()> {
+        let path = prefix().join("etc/shoes-keenetic").join(name);
+        let rules = match fs::read_to_string(path) {
+            Ok(rules) => rules,
+            Err(e) if name=="active.rules" && e.kind()==io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(e),
+        };
+        fs::write("candidate.yaml", config(port) + &rules)?;
+        fs::set_permissions("candidate.yaml", fs::Permissions::from_mode(0o600))?;
         if !core().args(["check","candidate.yaml"]).status()?.success() {
             return Err(io::Error::other("invalid config"))
         }
+        if !launch {return Ok(())}
         self.stop()?;
         let mut c = core().args(["--no-reload","candidate.yaml"]).spawn()?;
         for _ in 0..40 {
@@ -92,6 +103,21 @@ impl Service {
     }
     fn request(&mut self, req: &str) -> io::Result<String> {
         match req {
+            "apply" => {
+                let dir = prefix().join("etc/shoes-keenetic");
+                let prev = self.child.as_ref().map(Child::id);
+                let result = self.configure(self.port, "next.rules", self.wanted)
+                    .and_then(|_| fs::rename(dir.join("next.rules"),dir.join("active.rules")));
+                if let Err(e) = result {
+                    if self.wanted && (self.child.is_none() || self.child.as_ref().map(Child::id) != prev) {
+                        self.stop()?;
+                        self.start(self.port)?;
+                    }
+                    log("rollback")?;
+                    return Err(e)
+                }
+                log("profile applied")?;
+            }
             "status" => return Ok(format!("running={} port={} pid={}", self.child.is_some(), self.port,
                 self.child.as_ref().map(Child::id).unwrap_or(0))),
             "logs" => return fs::read_to_string("events"),
