@@ -26,7 +26,7 @@ function page(id){
 }
 nav.forEach(b=>b.onclick=()=>page(b.dataset.page));
 el('all').onclick=()=>page('logs');
-let key=location.hash.slice(1)||sessionStorage.key||'';
+let key=location.hash.slice(1)||sessionStorage.getItem('access')||'';
 history.replaceState(null,'','/');
 let busy=false,running=false,available=false,dirty=false;
 function message(s){text('alert',s);el('alert').hidden=!s}
@@ -35,7 +35,7 @@ function lock(){
  el('refresh').disabled=busy;
 }
 function login(){
- key='';sessionStorage.removeItem('key');el('key').value='';
+ key='';sessionStorage.removeItem('access');el('key').value='';
  el('login').hidden=false;el('dash').hidden=true;nav.forEach(b=>b.disabled=true);
  message('');page('home');dirty=false;
 }
@@ -72,7 +72,7 @@ async function refresh(body){
   if(body){try{await api('core',body);dirty=false}catch(e){if(!key)throw e;err=e.message}}
   const v=await api('status');
   if(!key)return;
-  sessionStorage.key=key;el('key').value='';el('login').hidden=true;el('dash').hidden=false;nav.forEach(b=>b.disabled=false);
+  sessionStorage.setItem('access',key);el('key').value='';el('login').hidden=true;el('dash').hidden=false;nav.forEach(b=>b.disabled=false);
   available=true;running=v.Running;
   text('state',running?'Shoes запущен':'Shoes остановлен');
   text('toggle',running?'Остановить':'Запустить');
