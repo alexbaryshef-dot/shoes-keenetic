@@ -42,3 +42,4 @@ p{color:var(--muted)}#alert{background:var(--paper);padding:14px;border-radius:1
 #servers{max-height:55vh;overflow:auto}
 #alert{position:sticky;top:8px;z-index:2}
 @media(max-width:480px){nav button{font-size:10px}.stack input{min-width:0}.stack{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){nav{display:grid;grid-template-columns:repeat(3,1fr)}nav button{font-size:12px;flex-direction:row;justify-content:center;gap:4px}nav button svg{width:18px;height:20px}#network .row{flex-wrap:wrap}}

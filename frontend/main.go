@@ -106,6 +106,8 @@ func handler(key string, call func(string) (string, error)) http.HandlerFunc {
 		}
 		h.Set("Content-Type", "application/json")
 		switch {
+		case r.Method == "GET" && p == "/api/network":
+			json.NewEncoder(w).Encode(network())
 		case r.Method == "POST" && p == "/api/catalog":
 			if r.Header.Get("Origin") != "http://"+host || r.Header.Get("Content-Type") != "application/json" {
 				fail(403)

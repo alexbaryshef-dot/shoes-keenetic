@@ -17,6 +17,7 @@ for(let i=0;i<32;i++){
 }
 const nav=[...document.querySelectorAll('nav button')];
 function page(id){
+ if(id==='network')loadNetwork();
  for(const b of nav){
   const active=b.dataset.page===id;
   b.classList.toggle('selected',active);
@@ -74,6 +75,7 @@ async function refresh(body){
   let err='';
   if(body){try{await api('core',body);dirty=false}catch(e){if(!key)throw e;err=e.message}}
   const v=await api('status');
+  if(!el('network').hidden)loadNetwork();
   if(!key)return;
   sessionStorage.setItem('access',key);el('key').value='';el('login').hidden=true;el('dash').hidden=false;nav.forEach(b=>b.disabled=false);
   available=true;running=v.Running;
@@ -95,6 +97,23 @@ async function refresh(body){
  }finally{busy=false;lock()}
 }
 el('refresh').onclick=()=>refresh();
+async function loadNetwork(){
+ const box=el('neighbors');box.replaceChildren();
+ for(const field of ['tun','forward','redir','tproxy'])text(field,'—');
+ text('advice','Проверяем сетевые правила…');
+ try{
+  const v=await api('network');
+  const state=s=>s==='detected'?'Есть правило':s==='absent'?'Не обнаружено':'Нет данных';
+  text('tun',v.TUN==='present'?'Доступно':'Нет данных');
+  text('forward',v.Forward==='1'?'Включена':v.Forward==='0'?'Выключена':'Нет данных');
+  text('redir',state(v.NAT));text('tproxy',state(v.UDP));
+  text('advice',v.NAT==='detected'||v.UDP==='detected'?'AWGM может перехватывать трафик раньше Shoes. Выбор выхода в разделе «Прокси» действует только на локальный SOCKS5.':'Правила AWGM проверяются по именам цепочек. Остальные службы могут использовать другие правила.');
+  for(const n of v.LAN){
+   const row=make('div',n.IP,'row');row.append(make('b',n.MAC));box.append(row)
+  }
+  if(!v.LAN.length)text('neighbors','Нет доступных записей.')
+ }catch{text('advice','Не удалось получить сведения о сети.')}
+}
 el('toggle').onclick=()=>refresh({action:running?'stop':'start'});
 el('restart').onclick=()=>refresh({action:'restart'});
 el('port').oninput=()=>{dirty=true;el('port').setCustomValidity(el('port').value==='3636'?'Порт занят панелью':'')};

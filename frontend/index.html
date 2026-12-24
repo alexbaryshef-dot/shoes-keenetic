@@ -8,6 +8,7 @@
 <button data-page="feeds"><svg><circle cx="6" cy="18" r="1.5"/><path d="M4 10a10 10 0 0 1 10 10M4 4a16 16 0 0 1 16 16"/></svg>Подписки</button>
 <button data-page="logs"><svg><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Журнал</button>
 <button data-page="prefs"><svg><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Настройки</button>
+<button data-page="network"><svg><path d="M12 8v5M5 16v-3h14v3M9 3h6v5H9zM2 16h6v5H2zM16 16h6v5h-6z"/></svg>Сеть</button>
 </nav><footer>KN-1812 · Entware<br>Локальное управление</footer></aside>
 <article>
 <header><h1 id="title">Обзор</h1><button id="refresh" title="Обновить" aria-label="Обновить"><svg><path d="M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg></button><select id="theme" aria-label="Тема"><option value="auto">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></header>
@@ -24,6 +25,15 @@
 <div class="card"><h2>Роутер</h2><div class="row">Время работы<b id="uptime">—</b></div><div class="row">Память<b id="ram">—</b></div><progress id="mem" max="100" aria-label="Занято памяти"></progress></div></div>
 <div class="card"><h2>Последние события <button id="all">Весь журнал →</button></h2><div id="recent"></div></div>
 </section>
+<section id="network" hidden>
+<div class="card"><h2>Маршрутизация</h2>
+<div class="row">Перехват Shoes<b>Выключен</b></div>
+<div class="row">Устройство TUN<b id="tun">—</b></div>
+<div class="row">Пересылка IPv4<b id="forward">—</b></div>
+<div class="row">AWGM · TCP REDIRECT<b id="redir">—</b></div>
+<div class="row">AWGM · UDP TPROXY<b id="tproxy">—</b></div>
+<p id="advice"></p></div>
+<div class="card"><h2>Устройства br0</h2><p>Записи ARP с известным MAC-адресом. Устройство может быть уже отключено.</p><div id="neighbors"></div></div></section>
 <section id="feeds" hidden>
 <form class="card stack" id="subscribe"><h2>Новая подписка</h2>
 <input id="feedname" required maxlength="80" placeholder="Название" aria-label="Название подписки">
