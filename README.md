@@ -1,6 +1,6 @@
 # Shoes Keenetic
 
-Управление оригинальным [Shoes](https://github.com/cfal/shoes) на Keenetic KN‑1812 с Entware. Доступны [временная веб-панель](frontend/README.md), [демон](daemon/README.md) для локального SOCKS5, [команды управления](docs/API.md) и тесты ARM64. Постоянная установка, подписки и перехват трафика пока в плане.
+Управление оригинальным [Shoes](https://github.com/cfal/shoes) на Keenetic KN‑1812 с Entware. Доступны [временная веб-панель](frontend/README.md), [выбор прокси и подписки](docs/PROXIES.md), [демон](daemon/README.md) для локального SOCKS5, [команды управления](docs/API.md) и тесты ARM64. Постоянная установка и перехват трафика пока в плане.
 
 ## Проверка устройства
 

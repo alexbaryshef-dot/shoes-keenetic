@@ -26,8 +26,15 @@ mv shoes bin/
 mv shoes-keenetic sbin/
 chmod 700 bin/shoes sbin/shoes-keenetic sk-web
 mv S98shoes-keenetic etc/init.d/
-echo 39187 >etc/shoes-keenetic/port
-sh etc/init.d/S98shoes-keenetic start
+echo 39189 >etc/shoes-keenetic/port
+export SK_PREVIEW=1
+if ! sh etc/init.d/S98shoes-keenetic start; then
+    echo 'Daemon startup failed'
+    cat var/shoes-keenetic/events || :
+    bin/shoes check var/shoes-keenetic/candidate.yaml 2>&1 || :
+    exit 1
+fi
+echo 'Local SOCKS ready'
 ./sk-web &
 web=$!
 for n in $(seq 1 360); do

@@ -106,15 +106,29 @@ func handler(key string, call func(string) (string, error)) http.HandlerFunc {
 		}
 		h.Set("Content-Type", "application/json")
 		switch {
-		case r.Method=="POST" && p=="/api/catalog":
-			if r.Header.Get("Origin")!="http://"+host || r.Header.Get("Content-Type")!="application/json" {fail(403);return}
+		case r.Method == "POST" && p == "/api/catalog":
+			if r.Header.Get("Origin") != "http://"+host || r.Header.Get("Content-Type") != "application/json" {
+				fail(403)
+				return
+			}
 			var x change
-			d:=json.NewDecoder(http.MaxBytesReader(w,r.Body,600000));d.DisallowUnknownFields()
-			if d.Decode(&x)!=nil||d.Decode(new(any))!=io.EOF{fail(400);return}
-			if !mu.TryLock(){fail(429);return}
+			d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 600000))
+			d.DisallowUnknownFields()
+			if d.Decode(&x) != nil || d.Decode(new(any)) != io.EOF {
+				fail(400)
+				return
+			}
+			if !mu.TryLock() {
+				fail(429)
+				return
+			}
 			defer mu.Unlock()
-			result,e:=mutate(x,call)
-			if e!=nil{w.WriteHeader(422);json.NewEncoder(w).Encode(obj{"error":e.Error()});return}
+			result, e := mutate(x, call)
+			if e != nil {
+				w.WriteHeader(422)
+				json.NewEncoder(w).Encode(obj{"error": e.Error()})
+				return
+			}
 			json.NewEncoder(w).Encode(result)
 		case r.Method == "GET" && p == "/api/status":
 			v, e := status(call)
@@ -158,7 +172,10 @@ func handler(key string, call func(string) (string, error)) http.HandlerFunc {
 				fail(400)
 				return
 			}
-			if !mu.TryLock(){fail(429);return}
+			if !mu.TryLock() {
+				fail(429)
+				return
+			}
 			defer mu.Unlock()
 			if _, e := call(cmd); e != nil {
 				fail(409)
@@ -175,7 +192,11 @@ func main() {
 	if _, err := rand.Read(key); err != nil {
 		log.Fatal(err)
 	}
-	listener, err := net.Listen("tcp", host)
+	bind := host
+	if os.Getenv("SK_PREVIEW") == "1" {
+		bind = "127.0.0.1:37636"
+	}
+	listener, err := net.Listen("tcp", bind)
 	if err != nil {
 		log.Fatal(err)
 	}

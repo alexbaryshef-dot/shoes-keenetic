@@ -35,6 +35,7 @@ function lock(){
  el('refresh').disabled=busy;
 }
 function login(){
+ el('importer').reset();el('subscribe').reset();
  key='';sessionStorage.removeItem('access');el('key').value='';
  el('login').hidden=false;el('dash').hidden=true;nav.forEach(b=>b.disabled=true);
  message('');page('home');dirty=false;
@@ -47,6 +48,8 @@ async function api(path,body){
  if(body){options.method='POST';headers['Content-Type']='application/json';options.body=JSON.stringify(body)}
  const r=await fetch('/api/'+path,options);
  if(r.status===401){login();throw Error('Ключ не принят. Откройте свежую ссылку из терминала.')}
+ if(r.status===422)throw Error((await r.json()).error);
+ if(r.status===429)throw Error('Идёт другая операция. Повторите через несколько секунд.');
  if(!r.ok)throw Error(r.status===409?'Команда не выполнена. Проверьте порт и журнал.':r.status===400?'Проверьте значение порта.':'Нет связи с демоном.');
  if(r.status!==204)return r.json();
 }
@@ -84,7 +87,8 @@ async function refresh(body){
   text('ram',v.Total&&v.Available?Math.round(used/1024)+' из '+Math.round(v.Total/1024)+' МБ':'—');
   el('mem').hidden=!v.Total||!v.Available;el('mem').value=100*used/v.Total;
   message(err||(body?'Команда выполнена.':''));
-  try{renderLogs(await api('logs'))}catch{message('Журнал недоступен.')}
+  try{renderLogs((await api('logs')).replaceAll('profile applied','Выход изменён'))}catch{message('Журнал недоступен.')}
+  if(key)try{draw(await api('catalog',{action:'list'}))}catch(e){message(e.message)}
  }catch(e){
   available=false;text('daemon','Нет связи');text('state','Статус неизвестен');
   message(e.name==='Error'?e.message:'Связь прервана. Проверьте окно SSH.');
@@ -95,4 +99,90 @@ el('toggle').onclick=()=>refresh({action:running?'stop':'start'});
 el('restart').onclick=()=>refresh({action:'restart'});
 el('port').oninput=()=>{dirty=true;el('port').setCustomValidity(el('port').value==='3636'?'Порт занят панелью':'')};
 el('config').onsubmit=e=>{e.preventDefault();refresh({action:'port',port:Number(el('port').value)})};
+let catalog={servers:[],feeds:[],active:''},editing='',times=new Map();
+function make(tag,value,cls){
+ const n=document.createElement(tag);if(cls)n.className=cls;if(value)n.textContent=value;return n;
+}
+function btn(caption,fn){
+ const b=make('button',caption);b.type='button';b.onclick=fn;return b
+}
+async function change(action,id='',data={}){
+ if(busy)return;
+ busy=true;lock();message('Выполняется операция…');
+ let reload=false;
+ try{
+  const result=await api('catalog',{action,id,...data});
+  if(action==='probe'){times.set(id,result.ms);list();message('TCP · '+result.ms+' мс')}
+  else{
+   draw(result);message('Изменения сохранены.');
+   if(action==='import'||action==='edit'){closeForm();el('group').value='';el('search').value='';list()}
+   if(action==='subscribe')el('subscribe').reset();
+   reload=action==='select';
+  }
+ }catch(e){
+  if(action==='probe'){times.delete(id);list()}
+  if(action==='sync'&&key)try{draw(await api('catalog',{action:'list'}))}catch{}
+  message(e.message);
+ }finally{busy=false;lock()}
+ if(reload)await refresh()
+}
+function closeForm(){
+ editing='';el('importer').reset();el('importer').hidden=true
+}
+function edit(s){
+ closeForm();editing=s?.id||'';el('label').value=s?.name||'';
+ el('links').required=!s;el('links').hidden=!!s?.source;
+ el('links').placeholder=s?'Новая ссылка. Оставьте пустым, чтобы сохранить прежнюю.':'Ссылка на сервер или список Base64';
+ el('importer').hidden=false;el('label').focus()
+}
+el('add').onclick=()=>edit();
+el('cancel').onclick=closeForm;
+el('direct').onclick=()=>change('select');
+el('importer').onsubmit=e=>{
+ e.preventDefault();change(editing?'edit':'import',editing,{name:el('label').value,value:el('links').value})
+};
+el('subscribe').onsubmit=e=>{
+ e.preventDefault();const value=el('feedurl').value.trim();
+ if(/^http:/i.test(value)&&!confirm('HTTP передаёт адрес и содержимое подписки без шифрования. Продолжить?'))return;
+ change('subscribe','',{name:el('feedname').value,value,hours:Number(el('interval').value)})
+};
+function draw(data){
+ catalog=data;
+ const chosen=data.servers.find(s=>s.id===data.active);
+ const label=chosen?chosen.name+' · '+chosen.kind:data.active?'Неизвестный профиль':'Direct · Без прокси';
+ text('current','Выход · '+label);text('choice',label);el('direct').disabled=!data.active;
+ const group=el('group'),last=group.value;
+ group.replaceChildren(new Option('Все группы',''),new Option('Личные','local'));
+ const box=el('subscriptions');box.replaceChildren();
+ if(!data.feeds.length)box.append(make('p','Нет подписок. Личные серверы доступны в разделе «Прокси».'));
+ for(const f of data.feeds){
+  group.add(new Option(f.name,f.id));
+  const card=make('div','','card item'),bar=make('div','','bar');
+  const sel=el('interval').cloneNode(true);sel.removeAttribute('id');sel.setAttribute('aria-label','Интервал обновления');sel.value=String(f.hours);
+  sel.onchange=()=>{const h=Number(sel.value);sel.value=String(f.hours);change('interval',f.id,{hours:h})};
+  card.append(make('strong',f.name),make('small','Серверов: '+f.count+' · '+(f.last?new Date(f.last*1000).toLocaleString('ru-RU'):'Нет данных')));
+  if(f.error)card.append(make('p',f.error));
+  bar.append(sel,btn('Обновить',()=>change('sync',f.id)),btn('Серверы',()=>{group.value=f.id;el('search').value='';list();page('proxy')}),btn('Удалить',()=>{if(confirm('Удалить подписку и её серверы?'))change('unsubscribe',f.id)}));
+  card.append(bar);box.append(card)
+ }
+ group.value=last;if(group.selectedIndex<0)group.value='';
+ list()
+}
+function list(){
+ const query=el('search').value.toLowerCase(),group=el('group').value;
+ const servers=catalog.servers.filter(s=>(!group||(s.source||'local')===group)&&[s.name,s.address,s.kind].join(' ').toLowerCase().includes(query));
+ servers.sort((a,b)=>(el('sort').value==='ms'?((times.get(a.id)??Infinity)-(times.get(b.id)??Infinity)):0)||a.name.localeCompare(b.name,'ru'));
+ const box=el('servers');box.replaceChildren();
+ if(!servers.length)box.append(make('p',catalog.servers.length?'Серверы не найдены.':'Импортируйте ссылку или добавьте подписку.'));
+ for(const s of servers){
+  const active=s.id===catalog.active;
+  const item=make('div','',active?'item active':'item'),bar=make('div','','bar');
+  item.append(make('strong',(active?'✓ Выбран · ':'')+s.name),make('small',s.kind+' · '+s.address+(times.has(s.id)?' · TCP '+times.get(s.id)+' мс':'')));
+  if(!active)bar.append(btn('Выбрать',()=>change('select',s.id)));
+  bar.append(btn('Проверить TCP',()=>change('probe',s.id)),btn('Изменить',()=>edit(s)),btn('Копия',()=>change('copy',s.id)));
+  if(!s.source&&!active)bar.append(btn('Удалить',()=>{if(confirm('Удалить сервер?'))change('delete',s.id)}));
+  item.append(bar);box.append(item)
+ }
+}
+el('search').oninput=el('sort').onchange=el('group').onchange=list;
 refresh();

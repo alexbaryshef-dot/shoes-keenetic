@@ -5,6 +5,7 @@
 <nav>
 <button data-page="home" class="selected"><svg><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Обзор</button>
 <button data-page="proxy"><svg><path d="M3 4h18v6H3zM3 14h18v6H3zM6 7h1M6 17h1"/></svg>Прокси</button>
+<button data-page="feeds"><svg><circle cx="6" cy="18" r="1.5"/><path d="M4 10a10 10 0 0 1 10 10M4 4a16 16 0 0 1 16 16"/></svg>Подписки</button>
 <button data-page="logs"><svg><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Журнал</button>
 <button data-page="prefs"><svg><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Настройки</button>
 </nav><footer>KN-1812 · Entware<br>Локальное управление</footer></aside>
@@ -17,12 +18,31 @@
 <div class="hero">
 <svg viewBox="0 0 700 220" preserveAspectRatio="none" aria-hidden="true"><g id="waves"></g></svg>
 <small>SHOES · SOCKS5</small><h2 id="state">Проверяем…</h2><div id="endpoint"></div>
+<div id="current"></div>
 <div class="actions"><button id="toggle">Запустить</button><button id="restart">Перезапустить</button></div></div>
 <div class="grid"><div class="card"><h2>Службы</h2><div class="row">Демон<b id="daemon">—</b></div><div class="row">Маршрутизация<b>Выключена</b></div><div class="row">DNS<b>Не проверен</b></div></div>
 <div class="card"><h2>Роутер</h2><div class="row">Время работы<b id="uptime">—</b></div><div class="row">Память<b id="ram">—</b></div><progress id="mem" max="100" aria-label="Занято памяти"></progress></div></div>
 <div class="card"><h2>Последние события <button id="all">Весь журнал →</button></h2><div id="recent"></div></div>
 </section>
-<section id="proxy" hidden><form id="config" class="card"><h2>Локальный SOCKS5</h2><p>Доступен только на роутере. Трафик устройств домашней сети через него не направляется.</p><div class="row">Адрес<b>127.0.0.1</b></div><label class="row">Порт<input required id="port" type="number" min="1024" max="65535"></label><p>Изменение порта перезапустит работающее ядро. Порт 3636 занят панелью.</p><button class="primary" id="save">Применить</button></form></section>
+<section id="feeds" hidden>
+<form class="card stack" id="subscribe"><h2>Новая подписка</h2>
+<input id="feedname" required maxlength="80" placeholder="Название" aria-label="Название подписки">
+<input id="feedurl" type="password" required autocomplete="off" placeholder="https://…" aria-label="Адрес подписки">
+<label>Синхронизация <select id="interval"><option value="0">Вручную</option><option value="1">Каждый час</option><option value="6">Каждые 6 часов</option><option value="24">Раз в сутки</option></select></label>
+<button class="primary">Загрузить серверы</button><small>Текст или Base64 · до 256 ссылок · 512 КиБ</small></form>
+<div id="subscriptions"></div></section>
+<section id="proxy" hidden>
+<div class="card"><h2>Выход для SOCKS5</h2><p id="choice"></p>
+<div class="bar"><button class="primary" id="add">＋ Импорт</button><button id="direct">Выбрать Direct</button></div>
+<form id="importer" class="stack" hidden>
+<input id="label" placeholder="Название (необязательно)" aria-label="Название сервера" maxlength="80">
+<textarea required id="links" autocomplete="off" spellcheck="false" rows="4" placeholder="Ссылка на сервер или список Base64" aria-label="Ссылки на серверы"></textarea>
+<small>VLESS · Trojan · SOCKS5 · HTTP(S). Для fp=chrome используется отпечаток ядра Shoes.</small>
+<div class="bar"><button class="primary">Сохранить</button><button type="button" id="cancel">Отмена</button></div></form>
+<div class="bar filters"><input type="search" id="search" placeholder="Поиск серверов" aria-label="Поиск серверов"><select id="group" aria-label="Группа"></select><select id="sort" aria-label="Сортировка"><option value="name">По имени</option><option value="ms">По задержке</option></select></div>
+<div id="servers"></div>
+<p>Проверка TCP измеряет время до открытия порта с учётом DNS. Авторизация на сервере проверяется только при передаче трафика.</p></div>
+<form id="config" class="card"><h2>Локальный SOCKS5</h2><p>Доступен только на роутере. Трафик устройств домашней сети через него не направляется.</p><div class="row">Адрес<b>127.0.0.1</b></div><label class="row">Порт<input required id="port" type="number" min="1024" max="65535"></label><p>Изменение порта перезапустит работающее ядро. Порт 3636 занят панелью.</p><button class="primary" id="save">Применить</button></form></section>
 <section id="logs" hidden><div class="card"><h2>События демона</h2><div id="events"></div></div></section>
 <section id="prefs" hidden><div class="card"><h2>Система</h2><div class="row">Архитектура<b id="arch">—</b></div><div class="row">PID Shoes<b id="pid">—</b></div><div class="row">Панель<b>127.0.0.1:3636</b></div><div class="row">Доступ<b>Ключ сеанса</b></div><p>При выходе ключ удалится из вкладки. Для повторного входа откройте ссылку из терминала.</p><button id="exit">Выйти</button></div></section>
 </div></article></main></body></html>
