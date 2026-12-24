@@ -1,0 +1,14 @@
+target/
+node_modules/
+dist/
+.env*
+*.key
+*.pem
+*.log
+*.tar.gz
+*.db
+__pycache__/
+local/
+configs/*
+!configs/default.yaml
+!configs/examples/

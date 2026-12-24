@@ -1,0 +1,40 @@
+name: Core compatibility
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eu
+          sh -n scripts/probe.sh
+          file=shoes-aarch64-unknown-linux-musl.tar.gz
+          curl -fsSL --retry 3 "https://github.com/cfal/shoes/releases/download/v0.3.8/$file" -o "$file"
+          python3 shoes/verify.py "$file"
+          tar xzf "$file" -C "$RUNNER_TEMP" shoes
+          core="$RUNNER_TEMP/shoes"
+          "$core" --version
+          "$core" check configs/default.yaml
+          echo '[' > invalid.yaml
+          if "$core" check invalid.yaml; then exit 1; fi
+          "$core" configs/default.yaml &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          python3 - <<'PY'
+          import socket, time
+          for _ in range(50):
+              try:
+                  s = socket.create_connection(('127.0.0.1',1080), 2)
+                  break
+              except ConnectionRefusedError:
+                  time.sleep(.1)
+          else:
+              raise SystemExit("Listener unavailable")
+          with s:
+              s.sendall(bytes([5,1,0]))
+              assert s.recv(2, socket.MSG_WAITALL) == bytes([5,0])
+          PY
+          kill -0 "$pid"
