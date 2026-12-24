@@ -8,8 +8,17 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
       - run: |
           set -eu
+          cd frontend
+          go test ./...
+          CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o ../sk-web .
+          cd ..
+          sh -n scripts/preview.sh
           rustup target add aarch64-unknown-linux-musl
           cd daemon
           cargo build --release --target aarch64-unknown-linux-musl
@@ -23,9 +32,12 @@ jobs:
           python3 shoes/verify.py "$file"
           tar xzf "$file" -C "$SK_PREFIX/bin" shoes
           sh scripts/test-daemon.sh
+          sh scripts/test-web.sh
           cp "$SK_PREFIX/sbin/shoes-keenetic" .
           sha256sum shoes-keenetic
       - uses: actions/upload-artifact@v4
         with:
           name: daemon-arm64
-          path: shoes-keenetic
+          path: |
+            shoes-keenetic
+            sk-web

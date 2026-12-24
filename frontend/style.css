@@ -1,0 +1,31 @@
+*{box-sizing:border-box}
+:root{color-scheme:light;--text:#172439;--muted:#586a81;--glass:#f4f8ffdd;--paper:#ffffffed;--line:#8395b128;--tint:#1261cd;--bg:#d5e4fa;--ok:#087959}
+:root[data-theme=dark]{color-scheme:dark;--text:#f0f5ff;--muted:#a9bad1;--glass:#111c30ed;--paper:#202e44f2;--tint:#84bdff;--bg:#0e1930;--ok:#56dfb7}
+body{margin:0;color:var(--text);background:radial-gradient(ellipse at 90% 15%,#8474f749,transparent 58%),radial-gradient(ellipse at left bottom,#40d5ec55,transparent 60%),var(--bg);min-height:100vh;padding:4vh 3vw;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:auto;display:grid;grid-template-columns:226px 1fr;border:1px solid #ffffff50;border-radius:26px;overflow:hidden;background:var(--glass);box-shadow:0 28px 80px #17396028;min-height:88vh}
+aside{padding:32px 16px;display:flex;flex-direction:column;border-right:1px solid var(--line);background:#8aaee514;backdrop-filter:blur(24px)}
+.brand{display:flex;align-items:center;font-size:18px;font-weight:700;letter-spacing:-.6px;gap:4px;padding-left:6px;margin-bottom:38px}
+.brand span{font-weight:400}.brand svg{background:linear-gradient(145deg,#51befc,#244ce9);fill:white;width:36px;border-radius:11px;margin-right:5px}
+button,input,select{font:inherit;font-size:14px;color:inherit;border:1px solid var(--line);border-radius:11px;background:var(--paper);padding:10px 14px;max-width:100%}
+button,select{cursor:pointer;transition:filter .2s,transform .2s}button:hover{filter:brightness(.93)}button:active{transform:scale(.97)}button:disabled{opacity:.55;cursor:default}
+button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:5px;background:none;border:none;font-size:15px}
+.selected,.primary{background:#176fe7;color:white;box-shadow:0 4px 10px #1265e62b}
+footer{margin-top:auto;padding:14px;color:var(--muted);font-size:13px}
+article{min-width:0;padding:30px 4%}header,.row,.actions{display:flex;align-items:center;gap:10px}
+header{margin-bottom:22px}#refresh{padding:8px;display:flex}
+h1,h2{margin:0;letter-spacing:-.04em}h1{font-size:29px;margin-right:auto}h2{font-size:18px;margin-bottom:10px}
+.hero,.card{border-radius:20px;box-shadow:0 4px 15px #21355609;margin-bottom:18px}
+.hero{background:linear-gradient(110deg,#123996,#156ce7 60%,#53c5fe);color:white;position:relative;overflow:hidden;isolation:isolate;padding:26px 30px}
+.hero svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;stroke:#ffffff50;fill:none}
+small{font-size:11px;font-weight:700;letter-spacing:2px}.hero h2{font-size:32px;margin:4px 0 0}
+.actions{margin-top:22px}.actions button{background:white;color:#114dab;font-weight:600}.actions #restart{background:#ffffff20;border-color:#ffffff66;color:white}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.card{padding:20px 24px;background:var(--paper);border:1px solid var(--line)}
+.row{justify-content:space-between;padding:10px 0;color:var(--muted);font-size:14px}.row+.row{border-top:1px solid var(--line)}
+b{color:var(--text);font-weight:600;text-align:right}#daemon{color:var(--ok)}
+progress{width:100%;height:10px;accent-color:#2481fa;margin-top:12px}
+#all{float:right;border:none;padding:3px;color:var(--tint);background:none}
+p{color:var(--muted)}#alert{background:var(--paper);padding:14px;border-radius:12px;border-left:4px solid #ed922d}
+#events{max-height:62vh;overflow:auto}#login input{margin-bottom:10px}#port{width:115px}
+@media(max-width:850px){body{padding:0}main{display:block;border:0;border-radius:0;min-height:100vh}aside{padding:14px 3% 6px}.brand{margin-bottom:14px}footer{display:none}nav{display:flex;justify-content:space-between}nav button{flex-direction:column;gap:3px;padding:7px 2px;font-size:12px}article{padding:18px 4%}h1{font-size:23px}header{gap:5px}select{font-size:12px;padding:10px 4px}}
+@media(max-width:640px){.grid{display:block}.hero,.card{padding:18px 16px;margin-bottom:12px}.hero h2{font-size:26px}.actions button{padding:10px 9px;font-size:13px}.row{font-size:13px}h2{font-size:16px}#all{font-size:12px}}

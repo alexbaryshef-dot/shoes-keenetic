@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shoes Keenetic</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body><main>
+<aside><div class="brand"><svg viewBox="0 0 40 40"><path d="M5 24 16 13h8L13 24zm11 3L27 16h8L24 27Z"/></svg>Shoes <span>Keenetic</span></div>
+<nav>
+<button data-page="home" class="selected"><svg><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Обзор</button>
+<button data-page="proxy"><svg><path d="M3 4h18v6H3zM3 14h18v6H3zM6 7h1M6 17h1"/></svg>Прокси</button>
+<button data-page="logs"><svg><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Журнал</button>
+<button data-page="prefs"><svg><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Настройки</button>
+</nav><footer>KN-1812 · Entware<br>Локальное управление</footer></aside>
+<article>
+<header><h1 id="title">Обзор</h1><button id="refresh" title="Обновить" aria-label="Обновить"><svg><path d="M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg></button><select id="theme" aria-label="Тема"><option value="auto">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></header>
+<p id="alert" role="status" hidden></p>
+<form id="login" class="card" hidden><h2>Вход в панель</h2><p>Введите ключ из окна запуска Shoes Keenetic.</p><input type="password" id="key" autocomplete="off" required placeholder="Ключ доступа" aria-label="Ключ доступа"> <button class="primary">Войти</button></form>
+<div id="dash" hidden>
+<section id="home">
+<div class="hero">
+<svg viewBox="0 0 700 220" preserveAspectRatio="none" aria-hidden="true"><g id="waves"></g></svg>
+<small>SHOES · SOCKS5</small><h2 id="state">Проверяем…</h2><div id="endpoint"></div>
+<div class="actions"><button id="toggle">Запустить</button><button id="restart">Перезапустить</button></div></div>
+<div class="grid"><div class="card"><h2>Службы</h2><div class="row">Демон<b id="daemon">—</b></div><div class="row">Маршрутизация<b>Выключена</b></div><div class="row">DNS<b>Не проверен</b></div></div>
+<div class="card"><h2>Роутер</h2><div class="row">Время работы<b id="uptime">—</b></div><div class="row">Память<b id="ram">—</b></div><progress id="mem" max="100" aria-label="Занято памяти"></progress></div></div>
+<div class="card"><h2>Последние события <button id="all">Весь журнал →</button></h2><div id="recent"></div></div>
+</section>
+<section id="proxy" hidden><form id="config" class="card"><h2>Локальный SOCKS5</h2><p>Доступен только на роутере. Трафик устройств домашней сети через него не направляется.</p><div class="row">Адрес<b>127.0.0.1</b></div><label class="row">Порт<input required id="port" type="number" min="1024" max="65535"></label><p>Изменение порта перезапустит работающее ядро. Порт 3636 занят панелью.</p><button class="primary" id="save">Применить</button></form></section>
+<section id="logs" hidden><div class="card"><h2>События демона</h2><div id="events"></div></div></section>
+<section id="prefs" hidden><div class="card"><h2>Система</h2><div class="row">Архитектура<b id="arch">—</b></div><div class="row">PID Shoes<b id="pid">—</b></div><div class="row">Панель<b>127.0.0.1:3636</b></div><div class="row">Доступ<b>Ключ сеанса</b></div><p>При выходе ключ удалится из вкладки. Для повторного входа откройте ссылку из терминала.</p><button id="exit">Выйти</button></div></section>
+</div></article></main></body></html>
