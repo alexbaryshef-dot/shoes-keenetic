@@ -2,7 +2,7 @@
 set -eu
 umask 077
 export SK_PREFIX=${SK_PREFIX:-/opt}
-PATH="$SK_PREFIX/bin:$SK_PREFIX/sbin:/bin:/usr/bin"
+export PATH="$SK_PREFIX/bin:$SK_PREFIX/sbin:/opt/bin:/opt/sbin:/bin:/usr/bin"
 app="$SK_PREFIX/sbin/shoes-keenetic"
 case "${1:-}" in
     start)

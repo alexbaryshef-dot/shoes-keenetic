@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+export PATH="/opt/bin:/opt/sbin:/bin:/usr/bin"
 app="$SK_PREFIX/sbin/shoes-keenetic"
 init="$SK_PREFIX/etc/init.d/S98shoes-keenetic"
 trap '"$app" shutdown || :' EXIT
