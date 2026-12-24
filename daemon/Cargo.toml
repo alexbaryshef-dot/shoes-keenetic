@@ -1,0 +1,8 @@
+[package]
+name = "shoes-keenetic"
+version = "0.1.0-dev"
+edition = "2021"
+[profile.release]
+strip = true
+opt-level = "s"
+panic = "abort"
