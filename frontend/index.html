@@ -21,18 +21,24 @@
 <small>SHOES · SOCKS5</small><h2 id="state">Проверяем…</h2><div id="endpoint"></div>
 <div id="current"></div>
 <div class="actions"><button id="toggle">Запустить</button><button id="restart">Перезапустить</button></div></div>
-<div class="grid"><div class="card"><h2>Службы</h2><div class="row">Демон<b id="daemon">—</b></div><div class="row">Маршрутизация<b>Выключена</b></div><div class="row">DNS<b>Не проверен</b></div></div>
+<div class="grid"><div class="card"><h2>Службы</h2><div class="row">Демон<b id="daemon">—</b></div><div class="row">Маршрутизация<b id="routeHome">—</b></div><div class="row">DNS<b>Не проверен</b></div></div>
 <div class="card"><h2>Роутер</h2><div class="row">Время работы<b id="uptime">—</b></div><div class="row">Память<b id="ram">—</b></div><progress id="mem" max="100" aria-label="Занято памяти"></progress></div></div>
 <div class="card"><h2>Последние события <button id="all">Весь журнал →</button></h2><div id="recent"></div></div>
 </section>
 <section id="network" hidden>
 <div class="card"><h2>Маршрутизация</h2>
-<div class="row">Перехват Shoes<b>Выключен</b></div>
+<div class="row">Перехват Shoes<b id="routeState">—</b></div>
 <div class="row">Устройство TUN<b id="tun">—</b></div>
 <div class="row">Пересылка IPv4<b id="forward">—</b></div>
 <div class="row">AWGM · TCP REDIRECT<b id="redir">—</b></div>
 <div class="row">AWGM · UDP TPROXY<b id="tproxy">—</b></div>
 <p id="advice"></p></div>
+<form class="card stack" id="routeForm"><h2>Пробный маршрут · 2 минуты</h2>
+<label>Устройство <select id="device" required></select></label>
+<input id="destination" placeholder="Публичный IPv4 назначения" aria-label="IPv4 назначения" required maxlength="15">
+<p>Через выбранный прокси пойдут только новые TCP-соединения на порт 443 этого адреса. DNS, IPv6 и QUIC останутся на обычном маршруте. При остановке или сбое трафик вернётся на обычный маршрут.</p>
+<div id="routeInfo" role="status"></div>
+<div class="bar"><button class="primary" id="routeStart">Включить на 2 минуты</button><button type="button" id="routeStop" disabled>Остановить</button></div></form>
 <div class="card"><h2>Устройства br0</h2><p>Записи ARP с известным MAC-адресом. Устройство может быть уже отключено.</p><div id="neighbors"></div></div></section>
 <section id="feeds" hidden>
 <form class="card stack" id="subscribe"><h2>Новая подписка</h2>

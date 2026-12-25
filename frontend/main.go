@@ -14,11 +14,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
 
-//go:embed index.html app.js style.css
+//go:embed index.html app.js style.css route.sh
 var files embed.FS
 
 const host = "127.0.0.1:3636"
@@ -106,6 +107,29 @@ func handler(key string, call func(string) (string, error)) http.HandlerFunc {
 		}
 		h.Set("Content-Type", "application/json")
 		switch {
+		case r.Method == "POST" && p == "/api/route":
+			if r.Header.Get("Origin") != "http://"+host || r.Header.Get("Content-Type") != "application/json" {
+				fail(403)
+				return
+			}
+			var req routeRequest
+			d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512))
+			d.DisallowUnknownFields()
+			if d.Decode(&req) != nil || d.Decode(new(any)) != io.EOF {
+				fail(400)
+				return
+			}
+			if !mu.TryLock() {
+				fail(429)
+				return
+			}
+			defer mu.Unlock()
+			if err := routeAction(req); err != nil {
+				w.WriteHeader(422)
+				json.NewEncoder(w).Encode(obj{"error": err.Error()})
+				return
+			}
+			json.NewEncoder(w).Encode(routeStatus())
 		case r.Method == "GET" && p == "/api/network":
 			json.NewEncoder(w).Encode(network())
 		case r.Method == "POST" && p == "/api/catalog":
@@ -125,6 +149,10 @@ func handler(key string, call func(string) (string, error)) http.HandlerFunc {
 				return
 			}
 			defer mu.Unlock()
+			if x.Action == "select" && routeStatus().Busy {
+				fail(409)
+				return
+			}
 			result, e := mutate(x, call)
 			if e != nil {
 				w.WriteHeader(422)
@@ -179,6 +207,10 @@ func handler(key string, call func(string) (string, error)) http.HandlerFunc {
 				return
 			}
 			defer mu.Unlock()
+			if routeStatus().Busy {
+				fail(409)
+				return
+			}
 			if _, e := call(cmd); e != nil {
 				fail(409)
 				return
@@ -196,7 +228,9 @@ func main() {
 	}
 	bind := host
 	if os.Getenv("SK_PREVIEW") == "1" {
-		bind = "127.0.0.1:37636"
+		port,err:=strconv.Atoi(os.Getenv("SK_WEB_PORT"))
+		if err!=nil||port<37000||port>=37500{log.Fatal("invalid preview port")}
+		bind = fmt.Sprintf("127.0.0.1:%d",port)
 	}
 	listener, err := net.Listen("tcp", bind)
 	if err != nil {

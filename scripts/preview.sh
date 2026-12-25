@@ -5,9 +5,14 @@ export PATH=/opt/bin:/opt/sbin:/bin:/usr/bin
 SK_PREFIX=$(mktemp -d /opt/sk-panel.XXXXXX)
 export SK_PREFIX
 cd "$SK_PREFIX"
-web=
+web= responder=
 cleanup() {
     trap - EXIT INT TERM HUP
+    for d in "$SK_PREFIX"/trial-*; do
+        if [ -d "$d" ]; then touch "$d/stop"; sleep 4; fi
+    done
+    if [ -n "$responder" ]; then kill "$responder" 2>/dev/null || :; fi
+    rm -f sk-echo
     if [ -n "$web" ]; then kill "$web" 2>/dev/null || :; fi
     if [ -S var/shoes-keenetic/control ]; then ./sbin/shoes-keenetic shutdown || return; fi
     sleep 1
@@ -17,7 +22,7 @@ cleanup() {
     rmdir "$SK_PREFIX"
 }
 trap cleanup EXIT
-trap 'exit 1' INT TERM HUP
+trap 'exit 1' INT TERM HUP PIPE
 cat >package.tar
 echo "$1  package.tar" | sha256sum -c -
 tar xf package.tar
@@ -26,7 +31,19 @@ mv shoes bin/
 mv shoes-keenetic sbin/
 chmod 700 bin/shoes sbin/shoes-keenetic sk-web
 mv S98shoes-keenetic etc/init.d/
-echo 39189 >etc/shoes-keenetic/port
+busy(){
+    hex=$(printf '%04X' "$1")
+    awk -v p=":$hex" '$4=="0A" && index($2,p){found=1} END{exit !found}' /proc/net/tcp /proc/net/tcp6
+}
+port=39189
+while busy "$port"; do
+    echo "Port $port already occupied"
+    port=$((port+1))
+    [ "$port" -le 39210 ] || exit 1
+done
+echo "$port" >etc/shoes-keenetic/port
+if busy "$4"; then echo 'Web port busy'; exit 1; fi
+export SK_WEB_PORT="$4"
 export SK_PREVIEW=1
 if ! sh etc/init.d/S98shoes-keenetic start; then
     echo 'Daemon startup failed'
@@ -35,6 +52,14 @@ if ! sh etc/init.d/S98shoes-keenetic start; then
     exit 1
 fi
 echo 'Local SOCKS ready'
+if [ "$3" = test ] && [ -f ./sk-echo ]; then
+    chmod 700 sk-echo
+    export SK_TRACE_TEST=1
+    ./sk-echo "$2" &
+    responder=$!
+    sleep 1
+    kill -0 "$responder"
+fi
 ./sk-web &
 web=$!
 for n in $(seq 1 360); do

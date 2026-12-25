@@ -19,6 +19,7 @@ jobs:
           CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o ../sk-web .
           cd ..
           sh -n scripts/preview.sh
+          sh -n frontend/route.sh
           sh -n routing/inspect.sh
           sh -n routing/test/probe.sh
           go build -o "$RUNNER_TEMP/sk-echo" routing/test/echo.go

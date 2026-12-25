@@ -12,6 +12,7 @@ import (
 
 type neighbor struct{ IP, MAC string }
 type networkView struct {
+	Trial                  trialView
 	LAN                    []neighbor
 	NAT, UDP, Forward, TUN string
 }
@@ -68,5 +69,6 @@ func network() networkView {
 	}
 	info.NAT = hook("nat", "AWGM-REDIRECT", "tcp", "REDIRECT")
 	info.UDP = hook("mangle", "AWGM-TPROXY", "udp", "TPROXY")
+	info.Trial = routeStatus()
 	return info
 }

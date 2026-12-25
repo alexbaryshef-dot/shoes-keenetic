@@ -36,6 +36,7 @@ function lock(){
  el('refresh').disabled=busy;
 }
 function login(){
+ clearTimeout(netTimer);networkGeneration++;
  el('importer').reset();el('subscribe').reset();
  key='';sessionStorage.removeItem('access');el('key').value='';
  el('login').hidden=false;el('dash').hidden=true;nav.forEach(b=>b.disabled=true);
@@ -75,7 +76,7 @@ async function refresh(body){
   let err='';
   if(body){try{await api('core',body);dirty=false}catch(e){if(!key)throw e;err=e.message}}
   const v=await api('status');
-  if(!el('network').hidden)loadNetwork();
+  loadNetwork();
   if(!key)return;
   sessionStorage.setItem('access',key);el('key').value='';el('login').hidden=true;el('dash').hidden=false;nav.forEach(b=>b.disabled=false);
   available=true;running=v.Running;
@@ -97,12 +98,26 @@ async function refresh(body){
  }finally{busy=false;lock()}
 }
 el('refresh').onclick=()=>refresh();
+let netTimer,networkGeneration=0;
 async function loadNetwork(){
+ const generation=++networkGeneration;
+ clearTimeout(netTimer);
  const box=el('neighbors');box.replaceChildren();
  for(const field of ['tun','forward','redir','tproxy'])text(field,'—');
  text('advice','Проверяем сетевые правила…');
  try{
   const v=await api('network');
+  if(generation!==networkGeneration||!key)return;
+  const t=v.Trial||{},label=t.Ready?'Пробный TCP':t.Busy?'Проверить':'Выключена';
+  text('routeHome',label);text('routeState',label);
+  text('routeInfo',t.Ready?t.Client+' → '+t.Target+':'+t.Port+' · Пакеты TUN ↑ '+t.TX+' ↓ '+t.RX:t.Note||'Сначала выберите выход в разделе «Прокси».');
+  const dev=el('device'),prev=dev.value;
+  dev.replaceChildren(new Option('Выберите устройство',''));
+  for(const n of v.LAN)dev.add(new Option(n.IP+' · '+n.MAC,n.IP+'|'+n.MAC));
+  dev.value=prev;
+  el('routeStart').disabled=!!t.Busy||v.NAT!=='absent'||v.UDP!=='absent'||v.TUN!=='present'||v.Forward!=='1';
+  el('routeStop').disabled=!t.Busy;
+  if(t.Busy)netTimer=setTimeout(loadNetwork,4000);
   const state=s=>s==='detected'?'Есть правило':s==='absent'?'Не обнаружено':'Нет данных';
   text('tun',v.TUN==='present'?'Доступно':'Нет данных');
   text('forward',v.Forward==='1'?'Включена':v.Forward==='0'?'Выключена':'Нет данных');
@@ -112,8 +127,19 @@ async function loadNetwork(){
    const row=make('div',n.IP,'row');row.append(make('b',n.MAC));box.append(row)
   }
   if(!v.LAN.length)text('neighbors','Нет доступных записей.')
- }catch{text('advice','Не удалось получить сведения о сети.')}
+ }catch{text('advice','Не удалось получить сведения о сети.');text('routeHome','Нет данных');text('routeState','Нет данных')}
 }
+async function trialAction(action){
+ const [client,mac]=el('device').value.split('|');
+ const target=el('destination').value.trim();
+ if(action==='start'&&!confirm('Направить TCP от '+client+' к '+target+':443 через выбранный прокси на 2 минуты?'))return;
+ el('routeStart').disabled=el('routeStop').disabled=true;
+ try{await api('route',{action,client,mac,target});message('')}
+ catch(e){message(e.message)}
+ finally{if(key)await loadNetwork()}
+}
+el('routeForm').onsubmit=e=>{e.preventDefault();trialAction('start')};
+el('routeStop').onclick=()=>trialAction('stop');
 el('toggle').onclick=()=>refresh({action:running?'stop':'start'});
 el('restart').onclick=()=>refresh({action:'restart'});
 el('port').oninput=()=>{dirty=true;el('port').setCustomValidity(el('port').value==='3636'?'Порт занят панелью':'')};

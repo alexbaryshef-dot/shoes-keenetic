@@ -4,6 +4,7 @@ umask 077
 export PATH=/opt/bin:/opt/sbin:/bin:/usr/bin
 exec 2>&1
 client=${SSH_CONNECTION%% *}
+mode=$4
 [ "$client" = "$2" ] || { echo "unexpected SSH source"; exit 1; }
 dir=$(mktemp -d /opt/sk-route.XXXXXX)
 cd "$dir"
@@ -23,10 +24,12 @@ back(){
     iptables "$1" FORWARD -i "$dev" -o "$lan" -s "$dst/32" -d "$client/32" -p tcp --sport 39772 -m conntrack --ctstate ESTABLISHED -j ACCEPT
 }
 remove_rule(){
+    if [ "$mode" = compare ]; then
     nat_test -D 2>/dev/null || :
     iptables -t nat -D SK_TEST_NAT -j ACCEPT 2>/dev/null || :
     iptables -t nat -X SK_TEST_NAT 2>/dev/null || :
     ip -4 rule del pref 23 from "$client/32" to "$dst/32" iif "$lan" lookup "$table" 2>/dev/null || :
+    fi
     out -D 2>/dev/null || :
     back -D 2>/dev/null || :
     ip -4 rule del pref 1364 from "$tun/32" to "$dst/32" lookup "$table" 2>/dev/null || :
@@ -67,6 +70,9 @@ echo "LAN=$lan forwarding=$(cat /proc/sys/net/ipv4/ip_forward)"
 [ -c /dev/net/tun ]
 fw=$(iptables -S FORWARD)
 nat=$(iptables -t nat -S)
+echo "$nat" | awk '/^-A PREROUTING .*AWGM-REDIRECT/{n++} END{print "AWGM NAT hooks:",n+0}'
+iptables -t mangle -S PREROUTING | awk '/AWGM-TPROXY/{n++} END{print "AWGM UDP hooks:",n+0}'
+if pidof sing-box >/dev/null; then echo 'sing-box running'; else echo 'sing-box not detected'; fi
 if echo "$nat" | grep -q SK_TEST_NAT || ip -4 rule show | grep -q '^23:'; then echo 'reserved objects busy'; exit 1; fi
 if echo "$fw" | grep -q "$dev" || ip -4 rule show | grep -q '^1364:'; then echo 'reserved objects busy'; exit 1; fi
 if ip link show "$dev" >/dev/null 2>&1 || ip -4 rule show | grep -Eq "^$prio:|lookup $table( |$)" || ip -4 route show table "$table" 2>/dev/null | grep -q .; then echo 'reserved objects busy'; exit 1; fi
@@ -112,6 +118,7 @@ ip -4 route get "$dst" from "$client" iif "$lan" | grep "dev $dev" || echo 'rout
 echo 'READY baseline'
 sleep 8
 iptables -nvxL FORWARD | grep "$dev" || :
+if [ "$mode" = baseline ]; then exit 0; fi
 iptables -t nat -N SK_TEST_NAT
 iptables -t nat -A SK_TEST_NAT -j ACCEPT
 nat_test -I
