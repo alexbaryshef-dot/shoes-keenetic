@@ -22,7 +22,7 @@ import (
 //go:embed index.html app.js style.css route.sh
 var files embed.FS
 
-const host = "127.0.0.1:3636"
+var host = "127.0.0.1:3636"
 
 func control(cmd string) (string, error) {
 	root := os.Getenv("SK_PREFIX")
@@ -222,15 +222,20 @@ func handler(key string, call func(string) (string, error)) http.HandlerFunc {
 	}
 }
 func main() {
+	if os.Getenv("SK_LOCAL_PORT") == "3637" {
+		host = "127.0.0.1:3637"
+	}
 	key := make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {
 		log.Fatal(err)
 	}
 	bind := host
 	if os.Getenv("SK_PREVIEW") == "1" {
-		port,err:=strconv.Atoi(os.Getenv("SK_WEB_PORT"))
-		if err!=nil||port<37000||port>=37500{log.Fatal("invalid preview port")}
-		bind = fmt.Sprintf("127.0.0.1:%d",port)
+		port, err := strconv.Atoi(os.Getenv("SK_WEB_PORT"))
+		if err != nil || port < 37000 || port >= 37500 {
+			log.Fatal("invalid preview port")
+		}
+		bind = fmt.Sprintf("127.0.0.1:%d", port)
 	}
 	listener, err := net.Listen("tcp", bind)
 	if err != nil {

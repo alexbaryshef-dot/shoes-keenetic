@@ -4,6 +4,11 @@ set -eu
 umask 077
 export PATH=/opt/bin:/opt/sbin:/bin:/usr/bin
 src=$1 dst=$2 port=$3 mac=$4 parent=$5
+case "$6" in
+    tcp|udp) protocols=$6 ;;
+    both) protocols="tcp udp" ;;
+    *) exit 1 ;;
+esac
 dev=sktrial
 table=29637
 prio=1365
@@ -12,23 +17,25 @@ core=
 timer=
 echo preflight >stage
 match(){
-    iptables -t mangle "$1" PREROUTING -i br0 -s "$src/32" -d "$dst/32" -p tcp --dport "$port" -m mac --mac-source "$mac" -m mark --mark 0 -j MARK --set-mark "$mark"
+    iptables -t mangle "$1" PREROUTING -i br0 -s "$src/32" -d "$dst/32" -p "$proto" --dport "$port" -m mac --mac-source "$mac" -m mark --mark 0 -j MARK --set-mark "$mark"
 }
 out(){
-    iptables "$1" FORWARD -i br0 -o "$dev" -s "$src/32" -d "$dst/32" -p tcp --dport "$port" -j ACCEPT
+    iptables "$1" FORWARD -i br0 -o "$dev" -s "$src/32" -d "$dst/32" -p "$proto" --dport "$port" -j ACCEPT
 }
 back(){
-    iptables "$1" FORWARD -i "$dev" -o br0 -s "$dst/32" -d "$src/32" -p tcp --sport "$port" -m conntrack --ctstate ESTABLISHED -j ACCEPT
+    iptables "$1" FORWARD -i "$dev" -o br0 -s "$dst/32" -d "$src/32" -p "$proto" --sport "$port" -m conntrack --ctstate ESTABLISHED -j ACCEPT
 }
 policy(){
     ip -4 rule "$1" pref "$prio" from "$src/32" to "$dst/32" iif br0 fwmark "$mark" lookup "$table"
 }
 remove(){
-    match -D 2>/dev/null || :
+    for proto in $protocols; do match -D 2>/dev/null || :; done
     policy del 2>/dev/null || :
     ip -4 route del "$dst/32" dev "$dev" table "$table" 2>/dev/null || :
-    out -D 2>/dev/null || :
-    back -D 2>/dev/null || :
+    for proto in $protocols; do
+        out -D 2>/dev/null || :
+        back -D 2>/dev/null || :
+    done
 }
 clean(){
     trap - EXIT INT TERM HUP
@@ -72,10 +79,9 @@ ip -4 route add "$dst/32" dev "$dev" table "$table"
 policy add
 ip -4 route get "$dst" from "$src" iif br0 mark "$mark" | grep -q "dev $dev"
 echo forward >stage
-back -I
-out -I
+for proto in $protocols; do back -I; out -I; done
 echo mark >stage
-match -I
+for proto in $protocols; do match -I; done
 echo monitor >stage
 touch ready
 i=0
@@ -84,10 +90,11 @@ while [ "$i" -lt 120 ] && [ ! -f stop ]; do
     i=$((i+1))
     kill -0 "$parent"
     kill -0 "$core"
-    match -C
+    for proto in $protocols; do match -C; done
     if [ $((i%5)) = 0 ]; then
         nat=$(iptables -t nat -S PREROUTING)
-        if echo "$nat" | grep -q AWGM-REDIRECT; then exit 1; fi
+        mangle=$(iptables -t mangle -S PREROUTING)
+        if echo "$nat $mangle" | grep -Eq 'AWGM-(REDIRECT|TPROXY)'; then exit 1; fi
         ip -4 route get "$dst" from "$src" iif br0 mark "$mark" | grep -q "dev $dev"
     fi
 done

@@ -12,6 +12,10 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 3 && os.Args[2] == "xudp" {
+		probe(os.Args[1])
+		return
+	}
 	if len(os.Args) == 3 {
 		d := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.ParseIP("198.18.253.41")}, Timeout: 3 * time.Second}
 		client := http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{DialContext: d.DialContext}}
@@ -52,5 +56,38 @@ func main() {
 			}
 		}
 		c.Close()
+	}
+}
+
+func probe(nonce string) {
+	u, err := net.ListenPacket("udp4", "127.0.0.1:39775")
+	if err != nil {
+		panic(err)
+	}
+	defer u.Close()
+	go func() {
+		buf := make([]byte, 1500)
+		for {
+			n, peer, err := u.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			if string(buf[:n]) == "SK-UDP-"+nonce {
+				u.WriteTo([]byte("SK-XUDP-"+nonce), peer)
+				fmt.Println("UDP response sent")
+			}
+		}
+	}()
+	srv := http.Server{Addr: "127.0.0.1:39775", ReadTimeout: 4 * time.Second, WriteTimeout: 4 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/check" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, "SK-TUN-"+nonce)
+	})}
+	fmt.Println("VLESS test responder ready")
+	if err = srv.ListenAndServe(); err != nil {
+		panic(err)
 	}
 }

@@ -44,6 +44,7 @@ done
 echo "$port" >etc/shoes-keenetic/port
 if busy "$4"; then echo 'Web port busy'; exit 1; fi
 export SK_WEB_PORT="$4"
+export SK_LOCAL_PORT="$5"
 export SK_PREVIEW=1
 if ! sh etc/init.d/S98shoes-keenetic start; then
     echo 'Daemon startup failed'
@@ -55,7 +56,7 @@ echo 'Local SOCKS ready'
 if [ "$3" = test ] && [ -f ./sk-echo ]; then
     chmod 700 sk-echo
     export SK_TRACE_TEST=1
-    ./sk-echo "$2" &
+    ./sk-echo "$2" xudp &
     responder=$!
     sleep 1
     kill -0 "$responder"

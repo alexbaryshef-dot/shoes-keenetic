@@ -36,7 +36,8 @@
 <form class="card stack" id="routeForm"><h2>Пробный маршрут · 2 минуты</h2>
 <label>Устройство <select id="device" required></select></label>
 <input id="destination" placeholder="Публичный IPv4 назначения" aria-label="IPv4 назначения" required maxlength="15">
-<p>Через выбранный прокси пойдут только новые TCP-соединения на порт 443 этого адреса. DNS, IPv6 и QUIC останутся на обычном маршруте. При остановке или сбое трафик вернётся на обычный маршрут.</p>
+<label>Протокол <select id="transport"><option value="tcp">TCP</option><option value="udp">UDP</option><option value="both">TCP + UDP</option></select></label>
+<p>Маршрут действует только для порта 443 этого IPv4. Для UDP нужен VLESS с XUDP. DNS на порту 53 и IPv6 остаются на обычном маршруте. При остановке или сбое трафик вернётся на обычный маршрут.</p>
 <div id="routeInfo" role="status"></div>
 <div class="bar"><button class="primary" id="routeStart">Включить на 2 минуты</button><button type="button" id="routeStop" disabled>Остановить</button></div></form>
 <div class="card"><h2>Устройства br0</h2><p>Записи ARP с известным MAC-адресом. Устройство может быть уже отключено.</p><div id="neighbors"></div></div></section>

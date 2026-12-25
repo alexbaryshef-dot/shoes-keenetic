@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,10 +17,11 @@ import (
 	"time"
 )
 
-type routeRequest struct{ Action, Client, Target, MAC string }
+type routeRequest struct{ Action, Client, Target, MAC, Protocol string }
 type trialView struct {
 	Busy, Ready          bool
 	Client, Target, Note string
+	Protocol             string
 	Port                 int
 	TX, RX               int64
 }
@@ -63,6 +65,11 @@ func knownClient(req routeRequest, v networkView) bool {
 }
 func plan(req routeRequest, v networkView) (string, int, error) {
 	var chain obj
+	if req.Protocol != "" && req.Protocol != "tcp" && req.Protocol != "udp" && req.Protocol != "both" {
+		return "", 0, unavailable
+	}
+	udp := req.Protocol == "udp" || req.Protocol == "both"
+	extra := ""
 	port := 443
 	if req.Action == "check" {
 		req.Target = "192.0.2.123"
@@ -72,6 +79,17 @@ func plan(req routeRequest, v networkView) (string, int, error) {
 			return "", 0, unavailable
 		}
 		chain = obj{"address": "127.0.0.1:39771", "protocol": obj{"type": "http"}}
+		if udp {
+			var b [16]byte
+			if _, err := rand.Read(b[:]); err != nil {
+				return "", 0, unavailable
+			}
+			b[6] = b[6]&15 | 64
+			b[8] = b[8]&63 | 128
+			id := fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
+			chain = obj{"address": "127.0.0.1:39774", "protocol": obj{"type": "vless", "user_id": id}}
+			extra = fmt.Sprintf("- address: '127.0.0.1:39774'\n  protocol: {type: vless, user_id: '%s', udp_enabled: true}\n  rules:\n    - masks: '192.0.2.123/32'\n      action: allow\n      override_address: '127.0.0.1:39775'\n      client_chain: direct\n    - masks: {any_destination: true}\n      action: block\n", id)
+		}
 	} else {
 		if req.Action != "start" || !eligible(req, v) {
 			return "", 0, errors.New("Устройство или адрес недоступны, либо включён другой перехват.")
@@ -87,6 +105,9 @@ func plan(req routeRequest, v networkView) (string, int, error) {
 			p, e := parse(s.Link)
 			if e != nil {
 				return "", 0, e
+			}
+			if udp && !strings.HasPrefix(p.Kind, "VLESS") {
+				return "", 0, errors.New("Для UDP выберите сервер VLESS с поддержкой XUDP.")
 			}
 			name, _, _ := net.SplitHostPort(p.Address)
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -108,7 +129,7 @@ func plan(req routeRequest, v networkView) (string, int, error) {
 		}
 	}
 	b, _ := json.Marshal(chain)
-	return fmt.Sprintf("- device_name: sktrial\n  address: '198.18.253.45'\n  netmask: '255.255.255.255'\n  mtu: 1400\n  segmentation_offload: false\n  tcp_enabled: true\n  udp_enabled: false\n  icmp_enabled: false\n  rules:\n    - masks: '%s/32'\n      action: allow\n      client_chain: %s\n    - masks: {any_destination: true}\n      action: block\n", req.Target, b), port, nil
+	return fmt.Sprintf("- device_name: sktrial\n  address: '198.18.253.45'\n  netmask: '255.255.255.255'\n  mtu: 1400\n  segmentation_offload: false\n  tcp_enabled: %t\n  udp_enabled: %t\n  icmp_enabled: false\n  rules:\n    - masks: '%s/32'\n      action: allow\n      client_chain: %s\n    - masks: {any_destination: true}\n      action: block\n", req.Protocol != "udp", udp, req.Target, b) + extra, port, nil
 }
 func stopTrial() error {
 	trial.Lock()
@@ -131,6 +152,9 @@ func stopTrial() error {
 	}
 }
 func routeAction(req routeRequest) error {
+	if req.Protocol == "" {
+		req.Protocol = "tcp"
+	}
 	if req.Action == "stop" {
 		return stopTrial()
 	}
@@ -157,7 +181,7 @@ func routeAction(req routeRequest) error {
 		os.RemoveAll(dir)
 		return unavailable
 	}
-	cmd := exec.Command("sh", "-c", strings.ReplaceAll(string(script), "\r", ""), "trial", req.Client, req.Target, strconv.Itoa(port), req.MAC, strconv.Itoa(os.Getpid()))
+	cmd := exec.Command("sh", "-c", strings.ReplaceAll(string(script), "\r", ""), "trial", req.Client, req.Target, strconv.Itoa(port), req.MAC, strconv.Itoa(os.Getpid()), req.Protocol)
 	cmd.Dir = dir
 	if cmd.Start() != nil {
 		os.RemoveAll(dir)
@@ -167,7 +191,7 @@ func routeAction(req routeRequest) error {
 	trial.Lock()
 	trial.dir = dir
 	trial.done = done
-	trial.view = trialView{Busy: true, Client: req.Client, Target: req.Target, Port: port, Note: "Запуск"}
+	trial.view = trialView{Busy: true, Client: req.Client, Target: req.Target, Port: port, Note: "Запуск", Protocol: req.Protocol}
 	trial.Unlock()
 	go func() {
 		err := cmd.Wait()

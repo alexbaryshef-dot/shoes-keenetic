@@ -108,7 +108,7 @@ async function loadNetwork(){
  try{
   const v=await api('network');
   if(generation!==networkGeneration||!key)return;
-  const t=v.Trial||{},label=t.Ready?'Пробный TCP':t.Busy?'Проверить':'Выключена';
+  const t=v.Trial||{},label=t.Ready?(t.Protocol==='both'?'TCP + UDP':t.Protocol.toUpperCase()):t.Busy?'Проверить':'Выключена';
   text('routeHome',label);text('routeState',label);
   text('routeInfo',t.Ready?t.Client+' → '+t.Target+':'+t.Port+' · Пакеты TUN ↑ '+t.TX+' ↓ '+t.RX:t.Note||'Сначала выберите выход в разделе «Прокси».');
   const dev=el('device'),prev=dev.value;
@@ -132,9 +132,10 @@ async function loadNetwork(){
 async function trialAction(action){
  const [client,mac]=el('device').value.split('|');
  const target=el('destination').value.trim();
- if(action==='start'&&!confirm('Направить TCP от '+client+' к '+target+':443 через выбранный прокси на 2 минуты?'))return;
+ const protocol=el('transport').value;
+ if(action==='start'&&!confirm('Направить '+el('transport').selectedOptions[0].textContent+' от '+client+' к '+target+':443 через выбранный прокси на 2 минуты?'))return;
  el('routeStart').disabled=el('routeStop').disabled=true;
- try{await api('route',{action,client,mac,target});message('')}
+ try{await api('route',{action,client,mac,target,protocol});message('')}
  catch(e){message(e.message)}
  finally{if(key)await loadNetwork()}
 }
