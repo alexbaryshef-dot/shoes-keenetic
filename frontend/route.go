@@ -24,6 +24,8 @@ type trialView struct {
 	Protocol             string
 	Port                 int
 	TX, RX               int64
+	TXBytes, RXBytes     int64
+	Expires              int64
 }
 
 var trial struct {
@@ -39,12 +41,14 @@ func routeStatus() trialView {
 	v := trial.view
 	if v.Ready {
 		counter := func(n string) int64 {
-			b, _ := os.ReadFile("/sys/class/net/sktrial/statistics/" + n + "_packets")
+			b, _ := os.ReadFile("/sys/class/net/sktrial/statistics/" + n)
 			a, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
 			return a
 		}
-		v.TX = counter("tx")
-		v.RX = counter("rx")
+		v.TX = counter("tx_packets")
+		v.RX = counter("rx_packets")
+		v.TXBytes = counter("tx_bytes")
+		v.RXBytes = counter("rx_bytes")
 	}
 	return v
 }
@@ -64,6 +68,9 @@ func knownClient(req routeRequest, v networkView) bool {
 	return false
 }
 func plan(req routeRequest, v networkView) (string, int, error) {
+	return makePlan(req, v, nil)
+}
+func makePlan(req routeRequest, v networkView, bypass *[]string) (string, int, error) {
 	var chain obj
 	if req.Protocol != "" && req.Protocol != "tcp" && req.Protocol != "udp" && req.Protocol != "both" {
 		return "", 0, unavailable
@@ -91,7 +98,9 @@ func plan(req routeRequest, v networkView) (string, int, error) {
 			extra = fmt.Sprintf("- address: '127.0.0.1:39774'\n  protocol: {type: vless, user_id: '%s', udp_enabled: true}\n  rules:\n    - masks: '192.0.2.123/32'\n      action: allow\n      override_address: '127.0.0.1:39775'\n      client_chain: direct\n    - masks: {any_destination: true}\n      action: block\n", id)
 		}
 	} else {
-		if req.Action != "start" || !eligible(req, v) {
+		if req.Action == "device" && req.Target == "" && knownClient(req, v) {
+			port = 0
+		} else if req.Action != "start" || !eligible(req, v) {
 			return "", 0, errors.New("Устройство или адрес недоступны, либо включён другой перехват.")
 		}
 		c, id, e := readCatalog()
@@ -120,6 +129,9 @@ func plan(req routeRequest, v networkView) (string, int, error) {
 				if !public(ip) || ip.Unmap().String() == req.Target {
 					return "", 0, errors.New("Адрес прокси должен быть публичным и отличаться от назначения.")
 				}
+				if bypass != nil && ip.Unmap().Is4() {
+					*bypass = append(*bypass, ip.Unmap().String()+"/32")
+				}
 			}
 			chain = p.Chain
 			break
@@ -129,7 +141,11 @@ func plan(req routeRequest, v networkView) (string, int, error) {
 		}
 	}
 	b, _ := json.Marshal(chain)
-	return fmt.Sprintf("- device_name: sktrial\n  address: '198.18.253.45'\n  netmask: '255.255.255.255'\n  mtu: 1400\n  segmentation_offload: false\n  tcp_enabled: %t\n  udp_enabled: %t\n  icmp_enabled: false\n  rules:\n    - masks: '%s/32'\n      action: allow\n      client_chain: %s\n    - masks: {any_destination: true}\n      action: block\n", req.Protocol != "udp", udp, req.Target, b) + extra, port, nil
+	mask := req.Target + "/32"
+	if port == 0 {
+		mask = "0.0.0.0/0"
+	}
+	return fmt.Sprintf("- device_name: sktrial\n  address: '198.18.253.45'\n  netmask: '255.255.255.255'\n  mtu: 1400\n  segmentation_offload: false\n  tcp_enabled: %t\n  udp_enabled: %t\n  icmp_enabled: false\n  resource_limits: {tcp_buffer_size: 32768, tcp_memory_bytes: 33554432, max_tcp_connections: 256, max_udp_sessions: 128}\n  rules:\n    - masks: '%s'\n      action: allow\n      client_chain: %s\n    - masks: {any_destination: true}\n      action: block\n", req.Protocol != "udp", udp, mask, b) + extra, port, nil
 }
 func stopTrial() error {
 	trial.Lock()
@@ -164,7 +180,8 @@ func routeAction(req routeRequest) error {
 	if req.Action == "check" {
 		req.Target = "192.0.2.123"
 	}
-	config, port, e := plan(req, network())
+	var bypass []string
+	config, port, e := makePlan(req, network(), &bypass)
 	if e != nil {
 		return e
 	}
@@ -177,6 +194,12 @@ func routeAction(req routeRequest) error {
 		return unavailable
 	}
 	script, _ := files.ReadFile("route.sh")
+	if port == 0 {
+		if os.WriteFile(filepath.Join(dir, "endpoints"), []byte(strings.Join(bypass, "\n")+"\n"), 0600) != nil {
+			os.RemoveAll(dir)
+			return unavailable
+		}
+	}
 	if os.WriteFile(filepath.Join(dir, "tun.yaml"), []byte(config), 0600) != nil {
 		os.RemoveAll(dir)
 		return unavailable
@@ -212,7 +235,7 @@ func routeAction(req routeRequest) error {
 		}
 		close(done)
 	}()
-	for i := 0; i < 60; i++ {
+	for i := 0; i < 100; i++ {
 		select {
 		case <-done:
 			return unavailable
@@ -222,6 +245,7 @@ func routeAction(req routeRequest) error {
 			trial.Lock()
 			if trial.view.Busy {
 				trial.view.Ready = true
+				trial.view.Expires = time.Now().Unix() + 120
 				trial.view.Note = "Правила включены"
 			}
 			trial.Unlock()

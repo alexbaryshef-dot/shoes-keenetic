@@ -71,6 +71,21 @@ func TestTrialLimits(t *testing.T) {
 	if _, _, e := plan(r, v); e == nil {
 		t.Fatal("proxy as target")
 	}
+	r.Action = "device"
+	if _, _, e := plan(r, v); e == nil {
+		t.Fatal("device must explicitly omit the target")
+	}
+	r.Target = ""
+	var bypass []string
+	cfg, p, e = makePlan(r, v, &bypass)
+	if e != nil || p != 0 || len(bypass) != 1 || bypass[0] != "8.8.8.8/32" || !strings.Contains(cfg, "'0.0.0.0/0'") {
+		t.Fatal("device plan", e)
+	}
+	checkConfig(t, cfg, "device")
+	r.Action = "start"
+	if _, _, e := plan(r, v); e == nil {
+		t.Fatal("empty target must not select device mode")
+	}
 }
 func TestTrialUDP(t *testing.T) {
 	v := networkView{Forward: "1", TUN: "present", NAT: "absent", UDP: "absent", LAN: []neighbor{{"192.168.1.3", "02:00:00:00:00:01"}}}
