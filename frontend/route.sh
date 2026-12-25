@@ -16,9 +16,13 @@ mark=0x5c36
 chain=SK_TRIAL4
 prefix="$dst/32"
 checkip=$dst
+use_chain=0
 if [ "$port" = 0 ]; then
+    use_chain=1
     prefix=0.0.0.0/0
     checkip=1.1.1.1
+elif [ "$dst" = 192.0.2.123 ] && [ "$port" = 39772 ] && [ "${SK_TRACE_TEST:-}" = 1 ]; then
+    use_chain=1
 fi
 core=
 timer=
@@ -28,6 +32,10 @@ echo preflight >stage
 match(){
     if [ "$port" = 0 ]; then
         iptables -t mangle "$1" PREROUTING -i br0 -s "$src/32" -p "$proto" -m mac --mac-source "$mac" -m mark --mark 0 -j "$chain"
+        return
+    fi
+    if [ "$use_chain" = 1 ]; then
+        iptables -t mangle "$1" PREROUTING -i br0 -s "$src/32" -d "$dst/32" -p "$proto" --dport "$port" -m mac --mac-source "$mac" -m mark --mark 0 -j "$chain"
         return
     fi
     iptables -t mangle "$1" PREROUTING -i br0 -s "$src/32" -d "$dst/32" -p "$proto" --dport "$port" -m mac --mac-source "$mac" -m mark --mark 0 -j MARK --set-mark "$mark"
@@ -51,7 +59,7 @@ policy(){
 }
 exclusions(){
     printf '%s\n' 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.88.99.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/4 240.0.0.0/4
-    cat endpoints
+    if [ "$port" = 0 ]; then cat endpoints; fi
     echo "$routes" | awk '/scope link|dev br[0-9]/ && $1 ~ /^[0-9.]+(\/[0-9]+)?$/ && $1!="0.0.0.0/0" {print $1}'
 }
 prepare_chain(){
@@ -65,6 +73,7 @@ prepare_chain(){
     exclusions | sort -u >exclude
     while read -r net; do
         [ -n "$net" ] || continue
+        if [ "$port" = 39772 ] && [ "$net" = 192.0.2.0/24 ]; then continue; fi
         iptables -t mangle -A "$chain" -d "$net" -j RETURN
     done <exclude
     iptables -t mangle -A "$chain" -j MARK --set-mark "$mark"
@@ -73,7 +82,7 @@ remove(){
     for proto in $protocols; do match -D 2>/dev/null || :; done
     policy del 2>/dev/null || :
     ip -4 route del "$prefix" dev "$dev" table "$table" 2>/dev/null || :
-    if [ "$port" = 0 ]; then
+    if [ "$use_chain" = 1 ]; then
         iptables -t mangle -F "$chain" 2>/dev/null || :
         iptables -t mangle -X "$chain" 2>/dev/null || :
     fi
@@ -122,7 +131,7 @@ ip link show "$dev" >/dev/null
 ( trap - EXIT; sleep 135; remove ) </dev/null >/dev/null 2>&1 &
 timer=$!
 echo policy >stage
-if [ "$port" = 0 ]; then prepare_chain; fi
+if [ "$use_chain" = 1 ]; then prepare_chain; fi
 ip -4 route add "$prefix" dev "$dev" table "$table"
 policy add
 ip -4 route get "$checkip" from "$src" iif br0 mark "$mark" | grep -q "dev $dev"

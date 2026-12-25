@@ -36,6 +36,7 @@ function lock(){
  el('refresh').disabled=busy;
 }
 function login(){
+ clearInterval(countdown);
  clearTimeout(netTimer);networkGeneration++;
  el('importer').reset();el('subscribe').reset();
  key='';sessionStorage.removeItem('access');el('key').value='';
@@ -98,7 +99,31 @@ async function refresh(body){
  }finally{busy=false;lock()}
 }
 el('refresh').onclick=()=>refresh();
-let netTimer,networkGeneration=0;
+let netTimer,networkGeneration=0,countdown;
+function bytes(n){
+ const k=n>=1048576?2:n>=1024?1:0;
+ return (n/(1024**k)).toLocaleString('ru-RU',{maximumFractionDigits:1})+' '+['Б','КиБ','МиБ'][k]
+}
+function showTrial(t){
+ clearInterval(countdown);
+ el('trialStats').hidden=!t.Ready;
+ for(const field of ['device','scope','transport','destination'])el(field).disabled=!!t.Busy;
+ if(!t.Ready){text('routeInfo',t.Note||'Сначала выберите выход в разделе «Прокси».');return}
+ text('routeInfo',t.Client+' → '+(t.Port?t.Target+':'+t.Port:'Публичные IPv4'));
+ text('sent',bytes(t.TXBytes)+' · '+t.TX+' пак.');
+ text('received',bytes(t.RXBytes)+' · '+t.RX+' пак.');
+ const until=performance.now()+t.Seconds*1000;
+ const tick=()=>{
+  const left=Math.max(0,Math.ceil((until-performance.now())/1000));
+  el('lifetime').value=left;text('remaining',left?left+' с':'Проверяем остановку…');
+ };
+ tick();countdown=setInterval(tick,1000);
+}
+el('scope').onchange=()=>{
+ const all=el('scope').value==='device';
+ el('destination').hidden=all;el('destination').required=!all;
+ text('routeHint',all?'Для выбранного устройства будут перехватываться новые соединения с публичными IPv4 на разных портах. Локальные сети, DHCP и адреса прокси исключены.':'Маршрут действует только для порта 443 указанного IPv4.')
+};
 async function loadNetwork(){
  const generation=++networkGeneration;
  clearTimeout(netTimer);
@@ -110,7 +135,7 @@ async function loadNetwork(){
   if(generation!==networkGeneration||!key)return;
   const t=v.Trial||{},label=t.Ready?(t.Protocol==='both'?'TCP + UDP':t.Protocol.toUpperCase()):t.Busy?'Проверить':'Выключена';
   text('routeHome',label);text('routeState',label);
-  text('routeInfo',t.Ready?t.Client+' → '+t.Target+':'+t.Port+' · Пакеты TUN ↑ '+t.TX+' ↓ '+t.RX:t.Note||'Сначала выберите выход в разделе «Прокси».');
+  showTrial(t);
   const dev=el('device'),prev=dev.value;
   dev.replaceChildren(new Option('Выберите устройство',''));
   for(const n of v.LAN)dev.add(new Option(n.IP+' · '+n.MAC,n.IP+'|'+n.MAC));
@@ -131,15 +156,16 @@ async function loadNetwork(){
 }
 async function trialAction(action){
  const [client,mac]=el('device').value.split('|');
- const target=el('destination').value.trim();
+ const target=action==='start'?el('destination').value.trim():'';
  const protocol=el('transport').value;
- if(action==='start'&&!confirm('Направить '+el('transport').selectedOptions[0].textContent+' от '+client+' к '+target+':443 через выбранный прокси на 2 минуты?'))return;
+ const where=action==='device'?'публичным IPv4 на всех портах с исключениями':target+':443';
+ if(action!=='stop'&&!confirm('Направить '+el('transport').selectedOptions[0].textContent+' от '+client+' к '+where+' через выбранный прокси на 2 минуты?'))return;
  el('routeStart').disabled=el('routeStop').disabled=true;
  try{await api('route',{action,client,mac,target,protocol});message('')}
  catch(e){message(e.message)}
  finally{if(key)await loadNetwork()}
 }
-el('routeForm').onsubmit=e=>{e.preventDefault();trialAction('start')};
+el('routeForm').onsubmit=e=>{e.preventDefault();trialAction(el('scope').value)};
 el('routeStop').onclick=()=>trialAction('stop');
 el('toggle').onclick=()=>refresh({action:running?'stop':'start'});
 el('restart').onclick=()=>refresh({action:'restart'});

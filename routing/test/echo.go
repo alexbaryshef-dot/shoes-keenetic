@@ -60,7 +60,7 @@ func main() {
 }
 
 func probe(nonce string) {
-	u, err := net.ListenPacket("udp4", "127.0.0.1:39775")
+	u, err := net.ListenPacket("udp4", "127.0.0.1:39776")
 	if err != nil {
 		panic(err)
 	}
@@ -78,7 +78,7 @@ func probe(nonce string) {
 			}
 		}
 	}()
-	srv := http.Server{Addr: "127.0.0.1:39775", ReadTimeout: 4 * time.Second, WriteTimeout: 4 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := http.Server{Addr: "127.0.0.1:39776", ReadTimeout: 4 * time.Second, WriteTimeout: 4 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" || r.URL.Path != "/check" {
 			http.NotFound(w, r)
 			return

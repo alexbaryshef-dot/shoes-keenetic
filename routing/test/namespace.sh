@@ -45,7 +45,7 @@ cat >tun.yaml <<'YAML'
   rules:
     - masks: '0.0.0.0/0'
       action: allow
-      override_address: '127.0.0.1:39775'
+      override_address: '127.0.0.1:39776'
       client_chain: direct
 YAML
 "$echo_bin" isolated xudp &

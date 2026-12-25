@@ -1,6 +1,6 @@
 # PowerShell 7.4+, Git for Windows, previously verified SSH host key.
 param([Parameter(Mandatory)][string]$Bundle,[Parameter(Mandatory)][string]$Digest,
-      [string]$Router='192.168.1.1',[int]$Port=222,[ValidateSet(3636,3637)][int]$LocalPort=3636)
+      [string]$Router='192.168.1.1',[int]$Port=222,[ValidateSet(3636,3637,3638)][int]$LocalPort=3636)
 $ErrorActionPreference='Stop'
 if ($PSVersionTable.PSVersion -lt [version]'7.4') { throw 'Requires PowerShell 7.4+' }
 if ($Digest -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash $Bundle).Hash -ne $Digest) { throw 'SHA256 mismatch' }

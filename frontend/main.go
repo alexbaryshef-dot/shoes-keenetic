@@ -222,8 +222,8 @@ func handler(key string, call func(string) (string, error)) http.HandlerFunc {
 	}
 }
 func main() {
-	if os.Getenv("SK_LOCAL_PORT") == "3637" {
-		host = "127.0.0.1:3637"
+	if p := os.Getenv("SK_LOCAL_PORT"); p == "3637" || p == "3638" {
+		host = "127.0.0.1:" + p
 	}
 	key := make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {

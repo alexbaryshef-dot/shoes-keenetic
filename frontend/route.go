@@ -26,6 +26,7 @@ type trialView struct {
 	TX, RX               int64
 	TXBytes, RXBytes     int64
 	Expires              int64
+	Seconds              int64
 }
 
 var trial struct {
@@ -40,6 +41,7 @@ func routeStatus() trialView {
 	defer trial.Unlock()
 	v := trial.view
 	if v.Ready {
+		v.Seconds = max(int64(0), v.Expires-time.Now().Unix())
 		counter := func(n string) int64 {
 			b, _ := os.ReadFile("/sys/class/net/sktrial/statistics/" + n)
 			a, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
@@ -95,7 +97,7 @@ func makePlan(req routeRequest, v networkView, bypass *[]string) (string, int, e
 			b[8] = b[8]&63 | 128
 			id := fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
 			chain = obj{"address": "127.0.0.1:39774", "protocol": obj{"type": "vless", "user_id": id}}
-			extra = fmt.Sprintf("- address: '127.0.0.1:39774'\n  protocol: {type: vless, user_id: '%s', udp_enabled: true}\n  rules:\n    - masks: '192.0.2.123/32'\n      action: allow\n      override_address: '127.0.0.1:39775'\n      client_chain: direct\n    - masks: {any_destination: true}\n      action: block\n", id)
+			extra = fmt.Sprintf("- address: '127.0.0.1:39774'\n  protocol: {type: vless, user_id: '%s', udp_enabled: true}\n  rules:\n    - masks: '192.0.2.123/32'\n      action: allow\n      override_address: '127.0.0.1:39776'\n      client_chain: direct\n    - masks: {any_destination: true}\n      action: block\n", id)
 		}
 	} else {
 		if req.Action == "device" && req.Target == "" && knownClient(req, v) {
